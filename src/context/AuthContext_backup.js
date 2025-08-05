@@ -7,7 +7,13 @@ import {
   sendPasswordResetEmail,
   updateProfile,
 } from 'firebase/auth';
-import { auth } from '../config/firebase';
+import { 
+  doc, 
+  setDoc, 
+  getDoc, 
+  updateDoc 
+} from 'firebase/firestore';
+import { auth, db } from '../config/firebase';
 
 const AuthContext = createContext();
 
@@ -21,6 +27,7 @@ export const useAuth = () => {
 
 export const AuthProvider = ({ children }) => {
   const [user, setUser] = useState(null);
+  const [userProfile, setUserProfile] = useState(null);
   const [loading, setLoading] = useState(true);
   const [isAdmin, setIsAdmin] = useState(false);
 
@@ -41,17 +48,42 @@ export const AuthProvider = ({ children }) => {
   }, []);
 
   const checkAdminStatus = (firebaseUser) => {
-    // Simple admin check - you can modify this logic
-    const adminEmails = ['admin@mmq.org', 'pastor.johnson@mmq.org'];
+    // Admin emails for The Apostolic Faith Mission of Africa
+    const adminEmails = [
+      'admin@afm.org.za', 
+      'pastor@afm.org.za',
+      'ministry@afm.org.za',
+      'leadership@afm.org.za'
+    ];
     setIsAdmin(adminEmails.includes(firebaseUser.email));
   };
-      if (userDoc.exists()) {
-        const profile = userDoc.data();
-        setUserProfile(profile);
-        setIsAdmin(profile.role === 'admin' || profile.isAdmin === true);
-      }
+
+  const createAdminAccount = async (email, password) => {
+    try {
+      const { user: firebaseUser } = await createUserWithEmailAndPassword(auth, email, password);
+      
+      // Create admin profile
+      const adminProfile = {
+        uid: firebaseUser.uid,
+        name: 'Admin',
+        email: firebaseUser.email,
+        phone: '',
+        location: '',
+        role: 'admin',
+        status: 'active',
+        joinDate: new Date().toISOString(),
+        lastActive: new Date().toISOString(),
+        isAdmin: true,
+        emailVerified: firebaseUser.emailVerified,
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+      };
+
+      await setDoc(doc(db, 'users', firebaseUser.uid), adminProfile);
+      return { success: true, user: firebaseUser };
     } catch (error) {
-      console.error('Error fetching user profile:', error);
+      console.error('Admin account creation error:', error);
+      return { success: false, error: error.message };
     }
   };
 
@@ -132,14 +164,33 @@ export const AuthProvider = ({ children }) => {
           await updateDoc(doc(db, 'users', firebaseUser.uid), {
             lastActive: new Date().toISOString()
           });
+          setUserProfile(profile);
           return { success: true, user: firebaseUser };
         } else {
           await signOut(auth);
           return { success: false, error: 'Access denied. Admin privileges required.' };
         }
       } else {
-        await signOut(auth);
-        return { success: false, error: 'User profile not found.' };
+        // Create admin profile if user exists but no profile
+        const adminProfile = {
+          uid: firebaseUser.uid,
+          name: 'Admin',
+          email: firebaseUser.email,
+          phone: '',
+          location: '',
+          role: 'admin',
+          status: 'active',
+          joinDate: new Date().toISOString(),
+          lastActive: new Date().toISOString(),
+          isAdmin: true,
+          emailVerified: firebaseUser.emailVerified,
+          createdAt: new Date().toISOString(),
+          updatedAt: new Date().toISOString(),
+        };
+
+        await setDoc(doc(db, 'users', firebaseUser.uid), adminProfile);
+        setUserProfile(adminProfile);
+        return { success: true, user: firebaseUser };
       }
     } catch (error) {
       console.error('Admin sign in error:', error);
@@ -207,6 +258,7 @@ export const AuthProvider = ({ children }) => {
     signUp,
     signIn,
     adminSignIn,
+    createAdminAccount,
     resetPassword,
     updateUserProfile,
     logout,

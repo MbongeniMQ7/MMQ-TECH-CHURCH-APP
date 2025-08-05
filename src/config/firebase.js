@@ -5,7 +5,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 
 // Your web app's Firebase configuration
 const firebaseConfig = {
-  apiKey: "AIzaSyBNdG6mk-LFZdJ203tOUTlIewC1gV_7EgU",
+  apiKey: "",
   authDomain: "mmq-church-app.firebaseapp.com",
   projectId: "mmq-church-app",
   storageBucket: "mmq-church-app.firebasestorage.app",
